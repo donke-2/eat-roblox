@@ -6,7 +6,7 @@ tool.Activated:Connect(function()
 	if debounce then return end
 	debounce = true
 
-	remoteEvent:FireServer(tool:GetAttribute("power"))
+	remoteEvent:FireServer()
 
 	task.wait(0.1)
 	debounce = false

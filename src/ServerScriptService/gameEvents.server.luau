@@ -22,8 +22,9 @@ local owned = PlayerInventory.owned
 local activePlayers = {}
 
 -- gameloop
-remoteGain.OnServerEvent:Connect(function(player, amount)
+remoteGain.OnServerEvent:Connect(function(player)
 	local leaderstats = player:FindFirstChild("leaderstats")
+	local amount = player.Character:FindFirstChildOfClass("Tool"):GetAttribute("power")
 	if leaderstats.Rebirths.Value > 0 then
 		leaderstats.Fat.Value += amount * (1.5 ^ leaderstats.Rebirths.Value)
 	else
@@ -32,52 +33,72 @@ remoteGain.OnServerEvent:Connect(function(player, amount)
 end)
 
 -- rebirth
-remoteRebirth.OnServerEvent:Connect(function(player, rebirthReq)
+remoteRebirth.OnServerEvent:Connect(function(player)
 	local leaderstats = player:FindFirstChild("leaderstats")
-	if leaderstats.Fat.Value > rebirthReq then
-		leaderstats.Fat.Value = 0
-		leaderstats.Rebirths.Value += 1
-		owned[player] = {"food0"}
-		
-		if player.Character:FindFirstChildOfClass("Tool") then 
-			player.Character:FindFirstChildOfClass("Tool"):Destroy()
+	local backpack = player:FindFirstChildOfClass("Backpack")
+
+	local fat = leaderstats:FindFirstChild("Fat")
+	local rebirths = leaderstats:FindFirstChild("Rebirths")
+
+	local cost = 50000 * 3^(player.leaderstats.Rebirths.Value)
+	if fat.Value < cost then 
+		return end
+
+	local starterFood = toolsFolder:FindFirstChild("food0")
+
+	fat.Value = 0
+	rebirths.Value += 1
+	owned[player] = {"food0"}
+
+	local equipped = player.Character:FindFirstChildOfClass("Tool")
+	if equipped then
+		equipped:Destroy()
+	end
+
+	for _, item in ipairs(backpack:GetChildren()) do
+		if item:IsA("Tool") then
+			item:Destroy()
 		end
-		
-		for _, tool in pairs(player.Backpack:GetChildren()) do
-			tool:Destroy()
-		end
-	end 
-	
+	end
+
+	starterFood:Clone().Parent = backpack
 	invUpdateEvent:FireClient(player, owned[player])
 end)
 
 -- shop events 
 -- buy food
 buyFood.OnServerEvent:Connect(function(player, foodName)
+	if typeof(foodName) ~= "string" then return end
+
+	local inventory = owned[player]
 	local template = toolsFolder:FindFirstChild(foodName)
 	local price = template:GetAttribute("price")
-	local equipped = player.Character:FindFirstChildOfClass("Tool")
-
-	local character = player.Character
-	local alreadyOwns = player.Backpack:FindFirstChild(foodName)
-	if alreadyOwns then return end
-
 	local leaderstats = player:FindFirstChild("leaderstats")
+	local fat = leaderstats and leaderstats:FindFirstChild("Fat")
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	local character = player.Character
 
-	leaderstats.Fat.Value -= price
-	
+	if fat.Value < price then 
+		return end
+
+	local newTool = template:Clone()
+
+	fat.Value -= price
 	PlayerInventory.addItem(player, foodName)
-	
-	for _, tool in pairs(player.Backpack:GetChildren()) do
-		tool:Destroy()
-	end
 
+	local equipped = character:FindFirstChildOfClass("Tool")
 	if equipped then
 		equipped:Destroy()
 	end
 
-	local newTool = template:Clone()
-	newTool.Parent = player.Backpack
+	for _, item in ipairs(backpack:GetChildren()) do
+		if item:IsA("Tool") then
+			item:Destroy()
+		end
+	end
+
+	newTool.Parent = backpack
+	invUpdateEvent:FireClient(player, inventory)
 end)
 
 -- equip food
